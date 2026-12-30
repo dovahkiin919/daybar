@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day Bar prototype</title>
+<meta name="claude:search" content="A clickable prototype of a finite-capacity to-do list. Pick your hours, add tasks as sized blocks in one vertical bar, and swap or overflow work when the day is full. Calm, tactile, mobile-first, light and dark.">
+<style>
+/* Vessel layout: header, one bar that fills top-down, thumb dock. Desktop adds an Overflow column. */
+:root{color-scheme:light;--bg:#e9edee;--surface:#fbfcfc;--ink:#14262e;--muted:#54666e;--line:#c3cfd3;--accent:#0b6e75;--on-accent:#fff;--block:#d3ebea;--spent:#dde2e3;--danger:#b83a1b;--r:12px;--font:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d171b;--surface:#152329;--ink:#e6eef0;--muted:#9db0b7;--line:#304149;--accent:#5cc8c4;--on-accent:#062426;--block:#163f43;--spent:#1d2a30;--danger:#ff8a66}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d171b;--surface:#152329;--ink:#e6eef0;--muted:#9db0b7;--line:#304149;--accent:#5cc8c4;--on-accent:#062426;--block:#163f43;--spent:#1d2a30;--danger:#ff8a66}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.35 var(--font);font-variant-numeric:tabular-nums}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:48px;min-width:48px;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.97)}button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{height:100%;max-width:980px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+header{padding:12px 16px 8px;display:grid;gap:8px}
+.top{display:flex;align-items:center;gap:12px}
+.read{flex:1;min-width:0}.read b{display:block;font-size:1.6rem;white-space:nowrap;line-height:1.1;letter-spacing:-.02em}
+.read span{color:var(--muted);font-size:.8rem}
+#ovBtn,#menuBtn{flex:none;border:0;background:transparent;white-space:nowrap;padding:0 10px}
+#ovBtn{display:flex;align-items:center;gap:6px;font-weight:600}
+#ovBtn i{font-style:normal;font-size:.8rem;min-width:22px;padding:2px 6px;border-radius:99px;background:var(--block)}
+.top{gap:4px}
+.pals{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pals span{font-size:.8rem;color:var(--muted);flex:1 0 100%}
+.pals button{flex:1;display:grid;justify-items:center;gap:3px;padding:6px 2px;font-size:.75rem}
+.pals button[aria-pressed="true"]{border:2px solid var(--ink);font-weight:700}
+.pals i{width:100%;max-width:44px;height:12px;border-radius:6px}
+.presets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.presets button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+</style>
+<div class="app" id="app">
+<header>
+  <div class="top">
+    <div class="read"><b id="left">0m free</b><span id="sum">Pick today's hours</span></div>
+    <button id="ovBtn">Overflow 0</button>
+    <button id="menuBtn" aria-label="Menu">•••</button>
+  </div>
+  <div class="pals" id="pals" role="group" aria-label="Color palette, prototype only"></div>
+  <div class="presets" id="presets" role="group" aria-label="Today's available hours"></div>
+</header>
+<style>
+main{min-height:0;overflow-y:auto;padding:4px 16px 8px}
+.bar{min-height:100%;border:2px solid var(--ink);border-radius:6px 6px 20px 20px;padding:4px;display:flex;flex-direction:column;background:var(--surface)}
+.bar.full{border-color:var(--accent);border-width:3px}
+.bar.no{border-color:var(--danger);animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.blk{display:flex;flex:none;align-items:stretch;border-radius:8px;background:var(--block);border-left:6px solid var(--accent);margin-bottom:3px;overflow:hidden}
+.blk button{background:none;border:0}
+.blk .chk{font-size:1.4rem;flex:none}
+.blk .body{flex:1;min-width:0;text-align:left;display:flex;align-items:center;gap:8px;padding:0 4px}
+.blk .t{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+.blk small{color:var(--muted);flex:none}
+.blk.done{background:repeating-linear-gradient(135deg,var(--spent) 0 7px,var(--surface) 7px 10px);border-left-color:var(--muted);color:var(--muted)}
+.blk.done .t{text-decoration:line-through;font-weight:400}
+.blk.new{animation:drop .3s ease-out}
+@keyframes drop{from{transform:translateY(-14px);opacity:.3}}
+.free{flex:1 0 auto;min-height:48px;border:2px dashed var(--line);border-radius:8px 8px 14px 14px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:4px 8px}
+.free span{background:var(--surface);padding:2px 10px;border-radius:8px}
+.full .free{display:none}
+.stamp{margin-top:auto;text-align:center;font-weight:700;color:var(--accent);padding:6px}
+</style>
+<main><div class="bar" id="bar" aria-label="Day Bar"></div></main>
+<style>
+.dock{padding:8px 16px calc(10px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line);display:grid;gap:8px}
+.dock input,dialog input,dialog textarea{width:100%;min-height:48px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:0 14px}
+.chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.chips button{font-weight:700}.chips button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.hint{font-size:.8rem;color:var(--muted)}
+</style>
+<form class="dock" id="dock">
+  <input id="title" maxlength="80" placeholder="What needs doing?" aria-label="Task title" autocomplete="off" enterkeyhint="done">
+  <div class="chips" id="chips" role="group" aria-label="Add with this effort"></div>
+  <p class="hint" id="hint">Type a task, then tap its time to add it.</p>
+</form>
+<style>
+#side{display:none}
+@media (min-width:820px){
+ .app{grid-template-columns:minmax(0,1fr) 340px;column-gap:8px}
+ header,main,.dock{grid-column:1}
+ #side{display:block;grid-column:2;grid-row:1/4;overflow-y:auto;padding:12px 16px}
+ #ovBtn{display:none}
+}
+.list{display:grid;gap:8px;list-style:none}
+.list li{display:flex;gap:6px;align-items:stretch;min-width:0}
+.list .body{flex:1;min-width:0;text-align:left;padding:6px 12px;overflow-wrap:anywhere}
+.list small{display:block;color:var(--muted)}
+h2{font-size:1.15rem;margin-bottom:8px}
+</style>
+<aside id="side"><h2>Overflow / Tomorrow</h2><ul class="list" id="sideList"></ul></aside>
+</div>
+<style>
+dialog{margin:auto auto 0;width:100%;max-width:520px;max-height:88%;border:0;border-radius:22px 22px 0 0;background:var(--surface);color:var(--ink);padding:18px 16px calc(18px + env(safe-area-inset-bottom));overflow-y:auto}
+dialog[open]{animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+dialog::backdrop{background:rgb(3 12 16 / .55)}
+@media (min-width:820px){dialog{margin:auto;border-radius:22px}}
+.stack{display:grid;gap:10px}.stack h3{font-size:.95rem;margin-top:6px}
+.pick{display:flex;justify-content:space-between;gap:12px;text-align:left;padding:8px 14px;width:100%}
+.pick[aria-pressed="true"]{border:2px solid var(--accent);background:var(--block)}
+.warn{color:var(--danger);font-weight:700}
+#toast{position:fixed;left:16px;right:16px;top:8px;max-width:480px;margin:auto;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:var(--r);pointer-events:none;opacity:0;transition:opacity .2s;z-index:5}
+#toast.on{opacity:1}
+</style>
+<dialog id="sheet" aria-labelledby="sheetTitle"><div class="stack" id="sheetBody"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), CH=[15,30,60,120,180], PRE=[2,4,6,8,10], KEY='daybar-proto-v1';
+const day=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmt=m=>{const h=Math.floor(m/60),r=m%60;return h?(r?h+'h '+r+'m':h+'h'):r+'m'};
+const blank=()=>({v:1,date:day(),budget:0,confirm:false,today:[],over:[]});
+let S=blank(), fresh=null, canStore=true;
+try{const raw=localStorage.getItem(KEY);if(raw){const p=JSON.parse(raw);if(p.v===1&&Array.isArray(p.today))S=p}}catch(e){canStore=false}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){canStore=false}};
+const sum=a=>a.reduce((n,t)=>n+t.min,0), used=()=>sum(S.today), free=()=>S.budget-used(), spent=()=>sum(S.today.filter(t=>t.done));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const el=(tag,props={},...kids)=>{const n=document.createElement(tag);for(const k in props){if(k.startsWith('on'))n[k]=props[k];else if(k in n&&k!=='role')n[k]=props[k];else n.setAttribute(k,props[k])}n.append(...kids.filter(k=>k!=null&&k!==false));return n};
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)};
+const reject=()=>{const b=$('bar');b.classList.remove('no');void b.offsetWidth;b.classList.add('no');if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}};
+
+function render(){
+  const f=free(),b=$('bar');
+  $('left').textContent=S.budget?(f?fmt(f)+' free':'Day is full'):'0m free';
+  $('sum').textContent=S.budget?fmt(used())+' of '+fmt(S.budget)+' · '+fmt(spent())+' spent':"Pick today's hours";
+  $('ovBtn').replaceChildren('Overflow',el('i',{textContent:S.over.length}));
+  $('presets').replaceChildren(...PRE.map(h=>el('button',{type:'button',textContent:h+'h',disabled:h*60<spent(),'aria-pressed':String(S.budget===h*60),title:h*60<spent()?fmt(spent())+' already spent':'',onclick:()=>setBudget(h*60)})));
+  b.classList.toggle('full',S.budget>0&&f===0);
+  const H=Math.max(260,document.querySelector('main').clientHeight-20);
+  b.replaceChildren();
+  S.today.forEach(t=>{
+    const h=Math.max(48,Math.round(t.min/S.budget*H)-3);
+    b.append(el('div',{className:'blk'+(t.done?' done':'')+(t.id===fresh?' new':''),style:'height:'+h+'px'},
+      el('button',{type:'button',className:'chk',textContent:t.done?'●':'○','aria-pressed':String(t.done),'aria-label':(t.done?'Undo done: ':'Mark done: ')+t.title,onclick:()=>{t.done=!t.done;commit();toast(t.done?'Spent. The time stays used.':'Marked not done.')}}),
+      el('button',{type:'button',className:'body','aria-label':'Edit '+t.title+', '+fmt(t.min),onclick:()=>edit(t,'today')},el('span',{className:'t',textContent:t.title}),el('small',{textContent:fmt(t.min)+(t.done?' spent':'')})),
+      !t.done&&el('button',{type:'button',textContent:'→','aria-label':'Move to Overflow: '+t.title,onclick:()=>toOver(t)})));
+  });
+  if(!S.budget){
+    b.append(el('div',{className:'free'},el('div',{className:'stack'},el('b',{textContent:'How many real hours do you have today?'}),el('span',{textContent:'Tap one above.'}),el('button',{type:'button',textContent:'Try a sample day',onclick:sample}))));
+  }else if(f>0){
+    const fh=Math.max(48,Math.round(f/S.budget*H)-8), step=Math.max(8,fh*(f>=60?60:15)/f);
+    b.append(el('div',{className:'free',style:'background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px '+step+'px)'},el('span',{textContent:fmt(f)+' free'})));
+  }else b.append(el('div',{className:'stamp',textContent:'Full. Finish or swap.'}));
+  $('sideList').replaceChildren(...overItems());
+  fresh=null;
+}
+function overItems(){
+  if(!S.over.length)return[el('li',{textContent:'Nothing waiting.'})];
+  return S.over.map(t=>el('li',{},
+    el('button',{type:'button',className:'body',onclick:()=>edit(t,'over')},t.title,el('small',{textContent:fmt(t.min)+(t.carried?', carried over':'')})),
+    el('button',{type:'button',className:'pri',textContent:'← Today',onclick:()=>pull(t)})));
+}
+function commit(){save();render()}
+function open(title,...nodes){
+  const d=$('sheet');$('sheetBody').replaceChildren(el('h2',{id:'sheetTitle',textContent:title}),...nodes.filter(Boolean));
+  if(!d.open)d.showModal();
+}
+const close=()=>{const d=$('sheet');if(d.open)d.close()};
+const btn=(text,fn,cls='')=>el('button',{type:'button',textContent:text,className:cls,onclick:fn});
+
+function setBudget(m){
+  if(m<spent())return;
+  const need=used()-m;
+  if(need<=0){S.budget=m;S.confirm=false;commit();return}
+  reject();
+  picker('Trim '+fmt(need)+' to fit '+fmt(m),S.today.filter(t=>!t.done),need,'Move to Overflow and set '+fmt(m),ids=>{bump(ids);S.budget=m;S.confirm=false;commit();close()},[btn('Keep '+fmt(S.budget),close)]);
+}
+function bump(ids){
+  const out=S.today.filter(t=>ids.has(t.id));
+  S.today=S.today.filter(t=>!ids.has(t.id));S.over.unshift(...out);
+}
+function picker(title,list,need,label,done,extra){
+  const sel=new Set();
+  const status=el('p',{className:'warn','aria-live':'polite'});
+  const go=btn(label,()=>done(sel),'pri');
+  const upd=()=>{const got=sum(list.filter(t=>sel.has(t.id)));go.disabled=got<need;status.textContent=got<need?'Free '+fmt(need-got)+' more.':'That makes room.'};
+  const rows=list.map(t=>{const r=el('button',{type:'button',className:'pick','aria-pressed':'false',onclick:()=>{sel.has(t.id)?sel.delete(t.id):sel.add(t.id);r.setAttribute('aria-pressed',String(sel.has(t.id)));upd()}},el('span',{textContent:t.title}),el('b',{textContent:fmt(t.min)}));return r});
+  const can=sum(list)>=need;
+  open(title,can?el('h3',{textContent:'Bump tasks to Overflow'}):el('p',{textContent:'Bumping open tasks cannot free enough time.'}),...(can?[...rows,status,go]:[]),...extra);
+  upd();
+}
+/* p: {kind:'new'|'pull'|'edit', task, min} */
+function swap(p){
+  const t=p.task, old=p.kind==='edit'?t.min:0, need=p.min-old-free(), room=free()+old;
+  reject();
+  const apply=m=>{
+    t.min=m;
+    if(p.kind!=='edit'){if(p.kind==='pull')S.over=S.over.filter(x=>x!==t);delete t.carried;S.today.push(t);fresh=t.id;$('title').value=p.kind==='new'?'':$('title').value}
+    commit();close();toast('Added to today.');
+  };
+  const fits=CH.filter(c=>c<p.min&&c<=room);
+  const overflow=()=>{
+    t.min=p.min;
+    if(p.kind==='new'){S.over.unshift(t);$('title').value=''}
+    if(p.kind==='edit'){S.today=S.today.filter(x=>x!==t);S.over.unshift(t)}
+    commit();close();toast('Saved in Overflow.');
+  };
+  const extra=[
+    el('h3',{textContent:'Or shorten it'}),
+    fits.length?el('div',{className:'chips'},...fits.map(c=>btn(fmt(c),()=>apply(c)))):el('p',{textContent:'No shorter time fits.'}),
+    btn(p.kind==='pull'?'Keep it in Overflow':'Send "'+t.title+'" to Overflow',p.kind==='pull'?close:overflow),
+    btn('Cancel',close)];
+  picker(fmt(need)+' over: "'+t.title+'" needs '+fmt(p.min),S.today.filter(x=>!x.done&&x!==t),need,'Bump and add '+fmt(p.min),ids=>{bump(ids);apply(p.min)},extra);
+}
+function add(min){
+  if(!S.budget){reject();toast("Pick today's hours first.");return}
+  const title=$('title').value.trim();
+  if(!title){$('title').focus();$('hint').textContent='Name the task first, then tap its time.';return}
+  const t={id:uid(),title,min,done:false};
+  if(min>free()){$('title').blur();swap({kind:'new',task:t,min});return}
+  S.today.push(t);fresh=t.id;$('title').value='';$('hint').textContent='Added '+fmt(min)+'.';commit();
+  $('bar').querySelector('.blk.new')?.scrollIntoView({block:'nearest'});
+}
+function toOver(t){S.today=S.today.filter(x=>x!==t);S.over.unshift(t);commit();toast('Moved to Overflow.')}
+function pull(t){
+  if(!S.budget){toast("Pick today's hours first.");return}
+  if(t.min>free()){swap({kind:'pull',task:t,min:t.min});return}
+  S.over=S.over.filter(x=>x!==t);delete t.carried;S.today.push(t);fresh=t.id;commit();toast('Moved to today.');
+  if($('sheet').open)showOver();
+}
+function edit(t,where){
+  if(t.done){open(t.title,el('p',{textContent:'Spent tasks are locked. Undo "done" to change it.'}),btn('Close',close,'pri'));return}
+  let min=t.min;
+  const name=el('input',{id:'editName',value:t.title,maxLength:80,'aria-label':'Task title'});
+  const chips=el('div',{className:'chips'},...CH.map(c=>{const b=btn(fmt(c),()=>{min=c;[...chips.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});b.setAttribute('aria-pressed',String(c===min));return b}));
+  open('Edit task',name,chips,
+    btn('Save changes',()=>{
+      t.title=name.value.trim()||t.title;
+      if(where==='today'&&min-t.min>free()){commit();swap({kind:'edit',task:t,min});return}
+      t.min=min;commit();close();
+    },'pri'),
+    btn(where==='today'?'Move to Overflow':'Move to today',()=>{close();where==='today'?toOver(t):pull(t)}),
+    btn('Delete task',()=>{S[where]=S[where].filter(x=>x!==t);commit();close()}),
+    btn('Cancel',close));
+}
+function showOver(){open('Overflow / Tomorrow',el('ul',{className:'list'},...overItems()),btn('Close',close))}
+function rollover(force){
+  if(!force&&!(day()>S.date))return;
+  S.date=day();
+  if(!S.budget)return save();
+  const carry=S.today.filter(t=>!t.done).map(t=>({...t,carried:true}));
+  S.over.unshift(...carry);S.today=[];S.confirm=true;commit();
+  open('New day',el('p',{textContent:carry.length+' unfinished task'+(carry.length===1?'':'s')+' moved to Overflow. Spent blocks were cleared.'}),el('h3',{textContent:'How many real hours today?'}),
+    el('div',{className:'chips'},...PRE.map(h=>{const b=btn(h+'h',()=>{setBudget(h*60);close()});if(h*60===S.budget)b.classList.add('pri');return b})));
+}
+function sample(){
+  const k=(title,min,done=false)=>({id:uid(),title,min,done});
+  S={v:1,date:day(),budget:360,confirm:false,today:[k('Clear inbox',30,true),k('Draft project proposal',120),k('Call the dentist',15),k('Review pull request',60)],over:[k('Sort receipts',60),k('Plan weekend trip',120)]};
+  commit();close();
+}
+function menu(){
+  const out=el('textarea',{id:'json',rows:6,readOnly:true,hidden:true,'aria-label':'Exported JSON'});
+  const confirmThen=(title,text,fn)=>open(title,el('p',{textContent:text}),btn(title,()=>{fn();commit();close()},'pri'),btn('Cancel',close));
+  open('Menu',
+    btn('Export JSON',()=>{out.hidden=false;out.value=JSON.stringify({schemaVersion:1,exported:new Date().toISOString(),budgetMinutes:S.budget,today:S.today,overflow:S.over},null,2);navigator.clipboard?.writeText(out.value).then(()=>toast('Copied.'),()=>{out.select();toast('Select and copy the text.')})}),out,
+    btn('Switch light / dark',()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dark?'light':'dark';paint()}),
+    btn('Load sample day',sample),
+    btn('Simulate next day',()=>{close();rollover(true)}),
+    btn('Reset today',()=>confirmThen('Reset today','Clears every block, including spent. Overflow stays.',()=>{S.today=[]})),
+    btn('Erase all',()=>confirmThen('Erase all','Deletes everything on this device. Export first if you want a copy.',()=>{S=blank()})),
+    btn('Close',close,'pri'));
+}
+/* bg, surface, ink, muted, line, accent, on-accent, block, spent */
+const VARS=['bg','surface','ink','muted','line','accent','on-accent','block','spent'];
+const PALS={
+ Tide:['#e9edee #fbfcfc #14262e #54666e #c3cfd3 #0b6e75 #ffffff #d3ebea #dde2e3','#0d171b #152329 #e6eef0 #9db0b7 #304149 #5cc8c4 #062426 #163f43 #1d2a30'],
+ Cobalt:['#eceef4 #fcfcfe #171c33 #565d78 #c6cad9 #2b48c9 #ffffff #dce2fb #dfe0e7','#0f1220 #191d2f #e8eaf6 #a3a9c4 #343a55 #93a6ff #0b1238 #253063 #222638'],
+ Moss:['#ecede6 #fcfcf8 #1e2619 #5a6152 #c9ccbd #46681f #ffffff #dfe9c9 #e0e1d8','#12160f #1c2217 #eaeee2 #a7af9b #38402f #a9cf6f #17230a #2f3f1c #252a20'],
+ Plum:['#f0ecf1 #fdfbfd #2a1a2e #6b586f #d3c7d6 #83307f #ffffff #f0dbee #e4dfe5','#171019 #231927 #f1e8f3 #b7a5bb #43334a #e39adf #33092f #47234a #2c2230']};
+let pal='Tide';try{const p=localStorage.getItem(KEY+'-pal');if(PALS[p])pal=p}catch(e){}
+const scheme=matchMedia('(prefers-color-scheme: dark)');
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':scheme.matches};
+function paint(){
+  const set=PALS[pal][isDark()?1:0].split(' '), st=document.documentElement.style;
+  VARS.forEach((v,i)=>st.setProperty('--'+v,set[i]));
+  $('pals').replaceChildren(el('span',{textContent:'Palette (prototype only)'}),...Object.keys(PALS).map(n=>el('button',{type:'button','aria-pressed':String(n===pal),onclick:()=>{pal=n;try{localStorage.setItem(KEY+'-pal',n)}catch(e){}paint()}},
+    el('i',{style:'background:'+PALS[n][isDark()?1:0].split(' ')[5]}),n)));
+}
+scheme.addEventListener('change',paint);
+new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+paint();
+$('chips').append(...CH.map(c=>el('button',{type:'button',textContent:fmt(c),'aria-label':'Add '+fmt(c)+' task',onclick:()=>add(c)})));
+$('dock').onsubmit=e=>{e.preventDefault();if($('title').value.trim())toast('Now tap a time to add it.')};
+$('menuBtn').onclick=menu;$('ovBtn').onclick=showOver;
+$('sheet').onclick=e=>{if(e.target===$('sheet')&&!S.confirm)close()};
+$('bar').addEventListener('animationend',e=>{if(e.animationName==='shake')$('bar').classList.remove('no')});
+let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;render()}});
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){S=JSON.parse(e.newValue);close();render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)rollover()});
+setInterval(rollover,30000);
+render();rollover();
+if(!canStore)toast('Storage is unavailable. Nothing will be saved.');
+})();
+</script>
+</body>
+</html>

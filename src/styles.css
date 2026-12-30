@@ -1,0 +1,188 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ecede6;
+  --surface: #fcfcf8;
+  --ink: #1e2619;
+  --muted: #5a6152;
+  --line: #c9ccbd;
+  --accent: #46681f;
+  --on-accent: #ffffff;
+  --block: #dfe9c9;
+  --spent: #e0e1d8;
+  --danger: #b83a1b;
+  --radius: 12px;
+  --font: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12160f;
+    --surface: #1c2217;
+    --ink: #eaeee2;
+    --muted: #a7af9b;
+    --line: #38402f;
+    --accent: #a9cf6f;
+    --on-accent: #17230a;
+    --block: #2f3f1c;
+    --spent: #252a20;
+    --danger: #ff8a66;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+app-root {
+  display: block;
+  height: 100dvh;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-width: 48px;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+button[aria-pressed='true'],
+button[aria-checked='true'] {
+  border: 2px solid var(--accent);
+  background: var(--block);
+  font-weight: 700;
+}
+
+input[type='text'],
+textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+textarea {
+  padding-block: 10px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.effort-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.stack {
+  display: grid;
+  gap: 10px;
+}
+
+.warning {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+dialog {
+  width: 100%;
+  max-width: 520px;
+  max-height: 88dvh;
+  margin: auto auto 0;
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+dialog[open] {
+  animation: sheet-up 0.22s ease-out;
+}
+
+dialog::backdrop {
+  background: rgb(8 12 4 / 0.55);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0.4;
+  }
+}
+
+@media (min-width: 820px) {
+  dialog {
+    margin: auto;
+    border-radius: 22px;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
